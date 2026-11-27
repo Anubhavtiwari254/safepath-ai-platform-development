@@ -1,0 +1,51 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: safepath
+    volumes:
+      - safepath_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d safepath"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - safepath_redis:/data
+  engine:
+    build: ./python_engine
+    environment:
+      RISK_HALF_LIFE_DAYS: ${RISK_HALF_LIFE_DAYS:-90}
+    expose: ["8100"]
+  web:
+    build: .
+    ports: ["3000:3000"]
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/safepath
+      REDIS_URL: redis://redis:6379
+      SAFETY_ENGINE_URL: http://engine:8100
+      TILE_PROVIDER: ${TILE_PROVIDER:-osm}
+      OPENROUTE_SERVICE_API_KEY: ${OPENROUTE_SERVICE_API_KEY:-}
+      MAPTILER_API_KEY: ${MAPTILER_API_KEY:-}
+      STADIA_API_KEY: ${STADIA_API_KEY:-}
+      MAPBOX_SECRET_TOKEN: ${MAPBOX_SECRET_TOKEN:-}
+      THUNDERFOREST_API_KEY: ${THUNDERFOREST_API_KEY:-}
+      SELF_HOSTED_TILE_URL: ${SELF_HOSTED_TILE_URL:-}
+    volumes:
+      - safepath_uploads:/app/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      engine:
+        condition: service_started
+      redis:
+        condition: service_started
+volumes:
+  safepath_pgdata:
+  safepath_redis:
+  safepath_uploads:

@@ -1,0 +1,8 @@
+node_modules
+.next
+.git
+.env
+data/uploads
+python_engine/.venv
+python_engine/__pycache__
+*.log
