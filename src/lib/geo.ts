@@ -7,7 +7,7 @@ export function haversineMeters(a: Coordinate, b: Coordinate): number {
   const dLat = rad(b[0] - a[0]);
   const dLon = rad(b[1] - a[1]);
   const lat1 = rad(a[0]);
-  const lat2 = rad(b[1]);
+  const lat2 = rad(b[0]);
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
   return 2 * EARTH_RADIUS * Math.asin(Math.min(1, Math.sqrt(h)));
 }
@@ -54,16 +54,17 @@ export function distanceToRoute(
 }
 
 export function routeBounds(route: Coordinate[], paddingMeters = 1000) {
+  if (!route.length) return { south: -90, north: 90, west: -180, east: 180 };
   const lats = route.map((p) => p[0]);
   const lngs = route.map((p) => p[1]);
   const latPad = paddingMeters / 111320;
   const middleLat = (Math.min(...lats) + Math.max(...lats)) / 2;
   const lonPad = latPad / Math.max(0.1, Math.cos(rad(middleLat)));
   return {
-    south: Math.min(...lats) - latPad,
-    north: Math.max(...lats) + latPad,
-    west: Math.min(...lngs) - lonPad,
-    east: Math.max(...lngs) + lonPad,
+    south: Math.max(-90, Math.min(...lats) - latPad),
+    north: Math.min(90, Math.max(...lats) + latPad),
+    west: Math.max(-180, Math.min(...lngs) - lonPad),
+    east: Math.min(180, Math.max(...lngs) + lonPad),
   };
 }
 

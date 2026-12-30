@@ -12,7 +12,7 @@ export default function SharedLocation({ token }: { token: string }) {
   const [data, setData] = useState<LocationData | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
@@ -23,7 +23,12 @@ export default function SharedLocation({ token }: { token: string }) {
     } catch { if (!silent) setError("Network unavailable. No location could be retrieved."); }
     finally { setLoading(false); }
   }, [token]);
-  useEffect(() => { load(); const refresh = setInterval(() => load(true), 30000); const clock = setInterval(() => setNow(Date.now()), 1000); return () => { clearInterval(refresh); clearInterval(clock); }; }, [load]);
+  useEffect(() => {
+    const kick = setTimeout(() => { void load(); }, 0);
+    const refresh = setInterval(() => { void load(true); }, 30000);
+    const clock = setInterval(() => setNow(Date.now()), 1000);
+    return () => { clearTimeout(kick); clearInterval(refresh); clearInterval(clock); };
+  }, [load]);
   const remaining = data ? Math.max(0, new Date(data.location.expiresAt).getTime() - now) : 0;
   const minutes = Math.floor(remaining / 60000); const seconds = Math.floor((remaining % 60000) / 1000);
 

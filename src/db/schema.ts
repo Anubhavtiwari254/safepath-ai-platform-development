@@ -58,6 +58,13 @@ export const hazards = pgTable(
   ],
 );
 
+export const hazardPhotos = pgTable("hazard_photos", {
+  hazardId: uuid("hazard_id").primaryKey().references(() => hazards.id, { onDelete: "cascade" }),
+  contentType: text("content_type").notNull().default("image/webp"),
+  data: text("data").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const hazardConfirmations = pgTable(
   "hazard_confirmations",
   {

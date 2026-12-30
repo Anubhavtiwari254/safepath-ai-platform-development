@@ -47,14 +47,16 @@ export default function HazardExplorer() {
       const response = await fetch(`/api/hazards?${query}`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not load viewport");
-      setHazards(data.hazards || []); setClusters(data.clusters || []); setPagination(data.pagination); setDataNotice(data.dataNotice || "");
-      setStatus(`${data.pagination.total} report${data.pagination.total === 1 ? "" : "s"} in this viewport · ${zoom < 12 ? "zoom-based clusters active" : "individual markers active"}`);
+      setHazards(data.hazards || []); setClusters(data.clusters || []); if (data.pagination) setPagination(data.pagination); setDataNotice(data.dataNotice || "");
+      setStatus(`${data.pagination?.total ?? 0} report${(data.pagination?.total ?? 0) === 1 ? "" : "s"} in this viewport · ${zoom < 12 ? "zoom-based clusters active" : "individual markers active"}`);
     } catch (error) { setStatus(error instanceof Error ? error.message : "Viewport loading failed"); }
     finally { setLoading(false); }
   }, [bbox, zoom, page, categoryKey, from, to, severity, verification, reportType]);
 
-  useEffect(() => { load(); }, [load]);
-  useEffect(() => { setPage(1); }, [categoryKey, from, to, severity, verification, reportType]);
+  useEffect(() => {
+    const timer = setTimeout(() => { void load(); }, 0);
+    return () => clearTimeout(timer);
+  }, [load]);
 
   function viewport(nextBbox: string, nextZoom: number) {
     const [w, s, e, n] = nextBbox.split(",").map(Number);
@@ -63,6 +65,7 @@ export default function HazardExplorer() {
   }
 
   function toggleCategory(id: string) {
+    setPage(1);
     setCategories((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   }
 
@@ -88,8 +91,8 @@ export default function HazardExplorer() {
     <aside className={`filter-panel ${filtersOpen ? "mobile-open" : ""}`}>
       <div className="filter-title"><div><Layers3 size={18} /><h1>Explore reports</h1></div><button className="icon-button mobile-filter-close" onClick={() => setFiltersOpen(false)}><X size={18} /></button></div>
       <p>Only the current geographic viewport is queried. At low zoom, reports aggregate into countable clusters.</p>
-      <div className="filter-group"><div className="filter-group-title"><b>Category layers</b><button onClick={() => setCategories(new Set())}>Show all</button></div>{HAZARD_CATEGORIES.map((category) => <label className="category-toggle" key={category.id}><input type="checkbox" checked={categories.size === 0 || categories.has(category.id)} onChange={() => { if (categories.size === 0) setCategories(new Set(HAZARD_CATEGORIES.filter((item) => item.id !== category.id).map((item) => item.id))); else toggleCategory(category.id); }} /><span className="legend-code">{category.code}</span><span>{category.label}</span></label>)}</div>
-      <div className="filter-group"><div className="filter-group-title"><b>Refine evidence</b><Filter size={15} /></div><div className="field-grid"><label>From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label><label>To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label></div><label>Minimum severity<select value={severity} onChange={(e) => setSeverity(e.target.value)}><option value="">Any severity</option>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}+ / 5</option>)}</select></label><label>Verification status<select value={verification} onChange={(e) => setVerification(e.target.value)}><option value="">All statuses</option><option value="verified">Verified</option><option value="community">Unverified community</option><option value="pending">Pending review</option></select></label><label>Report type<select value={reportType} onChange={(e) => setReportType(e.target.value)}><option value="">All report types</option><option value="community">Community</option><option value="official">Official</option></select></label></div>
+      <div className="filter-group"><div className="filter-group-title"><b>Category layers</b><button onClick={() => { setPage(1); setCategories(new Set()); }}>Show all</button></div>{HAZARD_CATEGORIES.map((category) => <label className="category-toggle" key={category.id}><input type="checkbox" checked={categories.size === 0 || categories.has(category.id)} onChange={() => { if (categories.size === 0) { setPage(1); setCategories(new Set(HAZARD_CATEGORIES.filter((item) => item.id !== category.id).map((item) => item.id))); } else toggleCategory(category.id); }} /><span className="legend-code">{category.code}</span><span>{category.label}</span></label>)}</div>
+      <div className="filter-group"><div className="filter-group-title"><b>Refine evidence</b><Filter size={15} /></div><div className="field-grid"><label>From<input type="date" value={from} onChange={(e) => { setPage(1); setFrom(e.target.value); }} /></label><label>To<input type="date" value={to} onChange={(e) => { setPage(1); setTo(e.target.value); }} /></label></div><label>Minimum severity<select value={severity} onChange={(e) => { setPage(1); setSeverity(e.target.value); }}><option value="">Any severity</option>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}+ / 5</option>)}</select></label><label>Verification status<select value={verification} onChange={(e) => { setPage(1); setVerification(e.target.value); }}><option value="">All statuses</option><option value="verified">Verified</option><option value="community">Unverified community</option><option value="pending">Pending review</option></select></label><label>Report type<select value={reportType} onChange={(e) => { setPage(1); setReportType(e.target.value); }}><option value="">All report types</option><option value="community">Community</option><option value="official">Official</option></select></label></div>
       <div className="map-legend"><b>Reading a marker</b><p><span className="legend-code">RD</span> Category code ensures meaning is not carried by color alone.</p><p><span className="severity-sample">4</span> Small number = observed severity out of five.</p><p><i className="verification-sample" /> Dashed outline = pending/unverified; solid = verified.</p></div>
     </aside>
     <main className="explorer-map"><SafetyMap worldView hazards={zoom >= 12 ? hazards : []} clusters={zoom < 12 ? clusters : []} onViewportChange={viewport} onHazardSelect={setSelected} /><button className="mobile-filter-button button primary" onClick={() => setFiltersOpen(true)}><Filter size={16} />Filters & layers</button><div className="viewport-status" role="status"><span className={loading ? "loader dark" : "live-dot"} />{status}</div>{dataNotice && <div className="demo-notice"><AlertTriangle size={15} />{dataNotice}</div>}</main>

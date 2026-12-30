@@ -28,6 +28,6 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pro
       },
     });
   } catch {
-    return errorResponse("Tile provider unavailable. Choose OpenStreetMap or retry.", 502);
+    return errorResponse("Tile provider unavailable. Choose CARTO Voyager or retry.", 502);
   }
 }

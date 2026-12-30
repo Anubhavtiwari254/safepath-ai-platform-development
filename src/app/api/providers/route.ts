@@ -3,7 +3,7 @@ import { tileProviders } from "@/lib/tiles";
 
 export async function GET() {
   return NextResponse.json({
-    defaultProvider: process.env.TILE_PROVIDER || "osm",
+    defaultProvider: process.env.TILE_PROVIDER || "carto",
     providers: tileProviders().map(({ url: _url, ...provider }) => provider),
     routing: {
       primary: process.env.ROUTING_PRIMARY || "automatic by travel mode",

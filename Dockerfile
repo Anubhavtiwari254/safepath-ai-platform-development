@@ -7,4 +7,4 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 EXPOSE 3000
-CMD ["sh", "-c", "npx drizzle-kit push && npm run start"]
+CMD ["sh", "-c", "npx drizzle-kit push --force && npm run start"]

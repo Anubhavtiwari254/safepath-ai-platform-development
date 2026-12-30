@@ -1,14 +1,15 @@
 import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/db";
+import { db, isDatabaseConfigured } from "@/db";
 import { users } from "@/db/schema";
 import { createSession, destroySession, getCurrentUser, hashPassword, verifyPassword } from "@/lib/auth";
-import { errorResponse, rateLimit } from "@/lib/server";
+import { ensureSchema } from "@/lib/hazard-data";
+import { databaseUnavailableResponse, errorResponse, rateLimit, readJson } from "@/lib/server";
 
 export async function GET(_request: NextRequest, context: { params: Promise<{ action: string }> }) {
   const { action } = await context.params;
   if (action !== "me") return errorResponse("Unknown authentication action.", 404);
-  return NextResponse.json({ user: await getCurrentUser() });
+  return NextResponse.json({ user: await getCurrentUser(), databaseConfigured: isDatabaseConfigured() });
 }
 
 export async function POST(request: NextRequest, context: { params: Promise<{ action: string }> }) {
@@ -17,13 +18,22 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
     await destroySession();
     return NextResponse.json({ message: "Signed out." });
   }
+  if (!isDatabaseConfigured()) return databaseUnavailableResponse("accounts");
   const limit = await rateLimit(request, `auth-${action}`, 12, 900);
   if (!limit.allowed) return errorResponse("Too many authentication attempts. Try again later.", 429);
-  let body: { email?: string; password?: string; name?: string; countryCode?: string };
-  try { body = await request.json(); } catch { return errorResponse("Invalid credentials payload."); }
+  const parsed = await readJson<{ email?: string; password?: string; name?: string; countryCode?: string }>(request);
+  if (!parsed.data) return errorResponse("Invalid credentials payload.");
+  const body = parsed.data;
   const email = String(body.email || "").trim().toLowerCase();
   const password = String(body.password || "");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return errorResponse("Enter a valid email address.");
+
+  try {
+    await ensureSchema();
+  } catch (error) {
+    return errorResponse(`Database unavailable: ${error instanceof Error ? error.message : "connection error"}`, 503);
+  }
+
   if (action === "register") {
     const name = String(body.name || "").trim();
     if (name.length < 2 || name.length > 80) return errorResponse("Name must contain 2–80 characters.");

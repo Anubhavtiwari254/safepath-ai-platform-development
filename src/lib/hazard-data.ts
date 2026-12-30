@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import { db } from "@/db";
+import { db, isDatabaseConfigured } from "@/db";
 import { hazards } from "@/db/schema";
 import type { Hazard, HazardCategory, Severity, Verification } from "./types";
 
@@ -48,8 +48,148 @@ const SEEDS: Seed[] = [
   ["paris-02", "construction", "Loose temporary ramp panels shift underfoot at the edge of the roadworks.", 48.8738, 2.3324, "9th arrondissement, Paris, France", 5, 2, "pending", 0],
 ];
 
-export async function ensureSeedData() {
-  await db.transaction(async (tx) => {
+const globalBootstrap = globalThis as typeof globalThis & {
+  __safepathSchemaPromise?: Promise<void>;
+  __safepathSeedPromise?: Promise<void>;
+};
+
+export async function ensureSchema(): Promise<void> {
+  if (!isDatabaseConfigured()) return;
+  if (globalBootstrap.__safepathSchemaPromise) {
+    return globalBootstrap.__safepathSchemaPromise;
+  }
+  const promise = (async () => {
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(734218)`);
+      await tx.execute(sql`
+        CREATE TABLE IF NOT EXISTS "users" (
+          "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+          "name" text NOT NULL,
+          "email" text NOT NULL UNIQUE,
+          "password_hash" text NOT NULL,
+          "role" text DEFAULT 'member' NOT NULL,
+          "country_code" text DEFAULT '' NOT NULL,
+          "created_at" timestamp with time zone DEFAULT now() NOT NULL
+        );
+      `);
+      await tx.execute(sql`
+        CREATE TABLE IF NOT EXISTS "sessions" (
+          "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+          "user_id" uuid NOT NULL REFERENCES "users"("id") ON DELETE cascade,
+          "token_hash" text NOT NULL UNIQUE,
+          "expires_at" timestamp with time zone NOT NULL,
+          "created_at" timestamp with time zone DEFAULT now() NOT NULL
+        );
+      `);
+      await tx.execute(sql`
+        CREATE TABLE IF NOT EXISTS "hazards" (
+          "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+          "category" text NOT NULL,
+          "description" text NOT NULL,
+          "latitude" double precision NOT NULL,
+          "longitude" double precision NOT NULL,
+          "address" text DEFAULT '' NOT NULL,
+          "occurred_at" timestamp with time zone NOT NULL,
+          "severity" integer NOT NULL,
+          "verification" text DEFAULT 'pending' NOT NULL,
+          "report_type" text DEFAULT 'community' NOT NULL,
+          "confirmation_count" integer DEFAULT 0 NOT NULL,
+          "source" text DEFAULT 'community' NOT NULL,
+          "fingerprint" text NOT NULL,
+          "photo_path" text,
+          "reporter_id" uuid REFERENCES "users"("id") ON DELETE set null,
+          "duplicate_of_id" uuid,
+          "active" integer DEFAULT 1 NOT NULL,
+          "created_at" timestamp with time zone DEFAULT now() NOT NULL
+        );
+      `);
+      await tx.execute(sql`CREATE INDEX IF NOT EXISTS "hazards_viewport_idx" ON "hazards" ("latitude", "longitude");`);
+      await tx.execute(sql`CREATE INDEX IF NOT EXISTS "hazards_occurred_idx" ON "hazards" ("occurred_at");`);
+      await tx.execute(sql`CREATE INDEX IF NOT EXISTS "hazards_fingerprint_idx" ON "hazards" ("fingerprint");`);
+      await tx.execute(sql`
+        CREATE TABLE IF NOT EXISTS "hazard_photos" (
+          "hazard_id" uuid PRIMARY KEY NOT NULL REFERENCES "hazards"("id") ON DELETE cascade,
+          "content_type" text DEFAULT 'image/webp' NOT NULL,
+          "data" text NOT NULL,
+          "created_at" timestamp with time zone DEFAULT now() NOT NULL
+        );
+      `);
+      await tx.execute(sql`
+        CREATE TABLE IF NOT EXISTS "hazard_confirmations" (
+          "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+          "hazard_id" uuid NOT NULL REFERENCES "hazards"("id") ON DELETE cascade,
+          "user_id" uuid REFERENCES "users"("id") ON DELETE cascade,
+          "visitor_hash" text NOT NULL,
+          "created_at" timestamp with time zone DEFAULT now() NOT NULL
+        );
+      `);
+      await tx.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "one_confirmation_idx" ON "hazard_confirmations" ("hazard_id", "visitor_hash");`);
+      await tx.execute(sql`
+        CREATE TABLE IF NOT EXISTS "trusted_contacts" (
+          "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+          "user_id" uuid NOT NULL REFERENCES "users"("id") ON DELETE cascade,
+          "name" text NOT NULL,
+          "phone" text DEFAULT '' NOT NULL,
+          "email" text DEFAULT '' NOT NULL,
+          "methods" jsonb DEFAULT '["share"]'::jsonb NOT NULL,
+          "created_at" timestamp with time zone DEFAULT now() NOT NULL
+        );
+      `);
+      await tx.execute(sql`
+        CREATE TABLE IF NOT EXISTS "emergency_shares" (
+          "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+          "user_id" uuid REFERENCES "users"("id") ON DELETE cascade,
+          "token_hash" text NOT NULL UNIQUE,
+          "latitude" double precision NOT NULL,
+          "longitude" double precision NOT NULL,
+          "accuracy" double precision DEFAULT 0 NOT NULL,
+          "country_code" text DEFAULT '' NOT NULL,
+          "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+          "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+          "expires_at" timestamp with time zone NOT NULL,
+          "revoked_at" timestamp with time zone
+        );
+      `);
+      await tx.execute(sql`
+        CREATE TABLE IF NOT EXISTS "saved_routes" (
+          "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+          "user_id" uuid NOT NULL REFERENCES "users"("id") ON DELETE cascade,
+          "name" text NOT NULL,
+          "origin_label" text NOT NULL,
+          "destination_label" text NOT NULL,
+          "mode" text NOT NULL,
+          "preference" text NOT NULL,
+          "selected_route_id" text NOT NULL,
+          "route" jsonb NOT NULL,
+          "created_at" timestamp with time zone DEFAULT now() NOT NULL
+        );
+      `);
+      await tx.execute(sql`
+        CREATE TABLE IF NOT EXISTS "moderation_events" (
+          "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+          "hazard_id" uuid NOT NULL REFERENCES "hazards"("id") ON DELETE cascade,
+          "kind" text NOT NULL,
+          "message" text NOT NULL,
+          "resolved_at" timestamp with time zone,
+          "created_at" timestamp with time zone DEFAULT now() NOT NULL
+        );
+      `);
+    });
+  })().catch((error) => {
+    globalBootstrap.__safepathSchemaPromise = undefined;
+    throw error;
+  });
+  globalBootstrap.__safepathSchemaPromise = promise;
+  return promise;
+}
+
+export async function ensureSeedData(): Promise<void> {
+  if (!isDatabaseConfigured()) return;
+  await ensureSchema();
+  if (globalBootstrap.__safepathSeedPromise) {
+    return globalBootstrap.__safepathSeedPromise;
+  }
+  const promise = db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(734219)`);
     const existing = await tx.select({ id: hazards.id }).from(hazards).where(eq(hazards.source, "seed-demonstration")).limit(1);
     if (existing.length) return;
@@ -69,7 +209,34 @@ export async function ensureSeedData() {
       fingerprint: `seed-${key}`,
       createdAt: new Date(now - days * 86400000),
     })));
+  }).catch((error) => {
+    globalBootstrap.__safepathSeedPromise = undefined;
+    throw error;
   });
+  globalBootstrap.__safepathSeedPromise = promise;
+  return promise;
+}
+
+export function getDemoHazards(): Hazard[] {
+  const now = Date.now();
+  return SEEDS.map(([key, category, description, latitude, longitude, address, days, severity, verification, confirmations]) => ({
+    id: `demo-${key}`,
+    category,
+    description,
+    latitude,
+    longitude,
+    address,
+    occurredAt: new Date(now - days * 86400000).toISOString(),
+    severity,
+    verification,
+    reportType: "community",
+    confirmationCount: confirmations,
+    source: "seed-demonstration",
+    fingerprint: `seed-${key}`,
+    createdAt: new Date(now - days * 86400000).toISOString(),
+    hasPhoto: false,
+    isDemo: true,
+  }));
 }
 
 export function serializeHazard(row: typeof hazards.$inferSelect): Hazard {

@@ -33,19 +33,22 @@ export default function SafetyMap(props: Props) {
   const routeLayer = useRef<LayerGroup | null>(null);
   const hazardLayer = useRef<LayerGroup | null>(null);
   const pointLayer = useRef<LayerGroup | null>(null);
+  const fittedRouteKey = useRef("");
   const latest = useRef(props);
-  latest.current = props;
+  useEffect(() => { latest.current = props; });
   const [ready, setReady] = useState(false);
   const [providers, setProviders] = useState<Provider[]>([]);
-  const [provider, setProvider] = useState("osm");
+  const [provider, setProvider] = useState("carto");
+  const [useDirectTiles, setUseDirectTiles] = useState(false);
   const [mapNotice, setMapNotice] = useState("Loading worldwide map…");
 
   useEffect(() => {
     fetch("/api/providers").then((response) => response.json()).then((data: { providers: Provider[]; defaultProvider: string }) => {
-      setProviders(data.providers.filter((item) => item.available));
-      const preferred = data.providers.find((item) => item.id === data.defaultProvider && item.available);
+      const available = (data.providers || []).filter((item) => item.available);
+      setProviders(available);
+      const preferred = available.find((item) => item.id === data.defaultProvider) || available[0];
       if (preferred) setProvider(preferred.id);
-    }).catch(() => setMapNotice("Provider details unavailable; OpenStreetMap development tiles remain selected."));
+    }).catch(() => setMapNotice("Provider details unavailable; CARTO Voyager tiles remain selected."));
   }, []);
 
   useEffect(() => {
@@ -73,7 +76,11 @@ export default function SafetyMap(props: Props) {
         clearTimeout(moveTimer);
         moveTimer = setTimeout(() => {
           const b = map.getBounds();
-          latest.current.onViewportChange?.([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((n) => n.toFixed(6)).join(","), map.getZoom());
+          const west = Math.max(-180, b.getWest());
+          const south = Math.max(-85, b.getSouth());
+          const east = Math.min(180, b.getEast());
+          const north = Math.min(85, b.getNorth());
+          latest.current.onViewportChange?.([west, south, east, north].map((n) => n.toFixed(6)).join(","), map.getZoom());
         }, 350);
       };
       map.on("moveend zoomend", emitViewport);
@@ -97,20 +104,45 @@ export default function SafetyMap(props: Props) {
       const L = await import("leaflet");
       if (cancelled || !mapRef.current) return;
       tileRef.current?.remove();
-      const config = providers.find((item) => item.id === provider) || { id: "osm", attribution: "&copy; OpenStreetMap contributors", maxZoom: 19, notice: "Development tiles" };
-      const tile = L.tileLayer(`/api/tiles/${config.id}/{z}/{x}/{y}`, { maxZoom: config.maxZoom, attribution: config.attribution, crossOrigin: true });
+      const config = providers.find((item) => item.id === provider) || {
+        id: "carto",
+        label: "CARTO Voyager",
+        attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
+        maxZoom: 20,
+        notice: "Worldwide basemap",
+      };
+      const tileUrl = useDirectTiles
+        ? "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+        : `/api/tiles/${config.id}/{z}/{x}/{y}`;
+      const tileAttribution = useDirectTiles
+        ? "&copy; OpenStreetMap contributors &copy; CARTO"
+        : config.attribution;
+      let proxyErrors = 0;
+      const tile = L.tileLayer(tileUrl, {
+        maxZoom: useDirectTiles ? 20 : config.maxZoom,
+        attribution: tileAttribution,
+        crossOrigin: true,
+      });
       tile.on("tileerror", () => {
-        if (config.id !== "osm") {
-          setMapNotice(`${config.id} tiles failed; switched to OpenStreetMap development tiles.`);
-          setProvider("osm");
-        } else setMapNotice("Some map tiles could not be loaded. Routes and reports remain available.");
+        proxyErrors += 1;
+        if (!useDirectTiles && proxyErrors >= 2) {
+          if (config.id !== "carto") {
+            setMapNotice(`${config.id} tiles unavailable; switching to CARTO Voyager.`);
+            setProvider("carto");
+          } else {
+            setMapNotice("Using direct CARTO Voyager tiles for faster rendering.");
+            setUseDirectTiles(true);
+          }
+        } else if (useDirectTiles) {
+          setMapNotice("Some map tiles could not be loaded. Routes and reports remain available.");
+        }
       });
       tile.addTo(mapRef.current);
       tileRef.current = tile;
     }
     updateTiles();
     return () => { cancelled = true; };
-  }, [provider, providers, ready]);
+  }, [provider, providers, ready, useDirectTiles]);
 
   useEffect(() => {
     if (!ready || !routeLayer.current || !mapRef.current) return;
@@ -135,10 +167,13 @@ export default function SafetyMap(props: Props) {
         line.addTo(routeLayer.current!);
         if (selected) line.bringToFront();
       });
-      if (routes.length) {
+      const routeKey = routes.map((route) => route.id).join("|");
+      if (routes.length && routeKey !== fittedRouteKey.current) {
+        fittedRouteKey.current = routeKey;
         const bounds = L.latLngBounds(routes.flatMap((route) => route.geometry));
         mapRef.current.fitBounds(bounds, { padding: [48, 48], maxZoom: 16 });
       }
+      if (!routes.length) fittedRouteKey.current = "";
     }
     drawRoutes();
     return () => { cancelled = true; };
@@ -190,12 +225,12 @@ export default function SafetyMap(props: Props) {
       ];
       points.forEach(({ place, label, className }) => {
         if (!place) return;
-        const icon = L.divIcon({ className: "safepath-marker-wrap", html: `<span class="endpoint-marker ${className}">${label}</span>`, iconSize: [36, 42], iconAnchor: [18, 38] });
+        const icon = L.divIcon({ className: "safepath-marker-wrap", html: `<span class="endpoint-marker ${className}"><b>${label}</b></span>`, iconSize: [36, 42], iconAnchor: [18, 38] });
         L.marker([place.latitude, place.longitude], { icon, title: place.label }).addTo(pointLayer.current!);
       });
       if (latest.current.reportLocation) {
         const [lat, lng] = latest.current.reportLocation;
-        const icon = L.divIcon({ className: "safepath-marker-wrap", html: `<span class="endpoint-marker report">+</span>`, iconSize: [38, 44], iconAnchor: [19, 40] });
+        const icon = L.divIcon({ className: "safepath-marker-wrap", html: `<span class="endpoint-marker report"><b>+</b></span>`, iconSize: [38, 44], iconAnchor: [19, 40] });
         const marker = L.marker([lat, lng], { icon, draggable: Boolean(latest.current.onMapClick), title: "Report location" }).addTo(pointLayer.current);
         marker.on("dragend", () => { const p = marker.getLatLng(); latest.current.onMapClick?.([p.lat, p.lng]); });
         mapRef.current.setView([lat, lng], Math.max(mapRef.current.getZoom(), 15));
@@ -226,8 +261,8 @@ export default function SafetyMap(props: Props) {
       <div ref={containerRef} className="map-canvas" aria-label="Interactive worldwide safety and route map" />
       <div className="map-toolbar">
         <label className="map-provider"><Layers3 size={15} aria-hidden="true" /><span className="sr-only">Tile provider</span>
-          <select value={provider} onChange={(event) => setProvider(event.target.value)} aria-label="Map tile provider">
-            {!providers.length && <option value="osm">OpenStreetMap</option>}
+          <select value={provider} onChange={(event) => { setUseDirectTiles(false); setProvider(event.target.value); }} aria-label="Map tile provider">
+            {!providers.length && <option value="carto">CARTO Voyager</option>}
             {providers.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select>
         </label>

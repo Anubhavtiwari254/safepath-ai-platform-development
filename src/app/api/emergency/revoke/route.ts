@@ -1,14 +1,20 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/db";
+import { db, isDatabaseConfigured } from "@/db";
 import { emergencyShares } from "@/db/schema";
 import { getCurrentUser, tokenHash } from "@/lib/auth";
-import { errorResponse } from "@/lib/server";
+import { ensureSchema } from "@/lib/hazard-data";
+import { databaseUnavailableResponse, errorResponse, isValidUuid, readJson } from "@/lib/server";
 
 export async function POST(request: NextRequest) {
-  const body = await request.json() as { token?: string; id?: string };
+  if (!isDatabaseConfigured()) return databaseUnavailableResponse("revoking location shares");
+  const parsed = await readJson<{ token?: string; id?: string }>(request);
+  if (!parsed.data) return errorResponse("Invalid JSON request body.");
+  const body = parsed.data;
   const user = await getCurrentUser();
   if (body.id && !user) return errorResponse("Sign in as the share owner to revoke by ID, or use the original anonymous sharing token.", 401);
+  if (body.id && !isValidUuid(body.id)) return errorResponse("Sharing link not found.", 404);
+  await ensureSchema();
   let shareId = body.id;
   if (!shareId && body.token) {
     const rows = await db.select({ id: emergencyShares.id, userId: emergencyShares.userId }).from(emergencyShares).where(eq(emergencyShares.tokenHash, tokenHash(body.token))).limit(1);

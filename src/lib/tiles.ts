@@ -6,11 +6,31 @@ export interface TileProvider {
   maxZoom: number;
   available: boolean;
   notice: string;
+  clientFallbackUrl?: string;
 }
 
 export function tileProviders(): TileProvider[] {
   return [
-    { id: "osm", label: "OpenStreetMap", url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: "&copy; OpenStreetMap contributors", maxZoom: 19, available: true, notice: "Public OSM standard tiles are for compliant development and low-volume use only." },
+    {
+      id: "carto",
+      label: "CARTO Voyager",
+      url: "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+      clientFallbackUrl: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+      attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
+      maxZoom: 20,
+      available: true,
+      notice: "Clean worldwide basemap suitable for serverless hosting.",
+    },
+    {
+      id: "osm",
+      label: "OpenStreetMap",
+      url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      clientFallbackUrl: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      attribution: "&copy; OpenStreetMap contributors",
+      maxZoom: 19,
+      available: true,
+      notice: "Public OSM standard tiles are for compliant development and low-volume use only.",
+    },
     { id: "maptiler", label: "MapTiler", url: "https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key={key}", attribution: "&copy; MapTiler &copy; OpenStreetMap contributors", maxZoom: 22, available: Boolean(process.env.MAPTILER_API_KEY), notice: "Credentials are injected by the server-side tile proxy." },
     { id: "stadia", label: "Stadia Maps", url: "https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}.png?api_key={key}", attribution: "&copy; Stadia Maps &copy; OpenMapTiles &copy; OpenStreetMap contributors", maxZoom: 20, available: Boolean(process.env.STADIA_API_KEY), notice: "Requires a configured Stadia account and applicable usage plan." },
     { id: "mapbox", label: "Mapbox", url: "https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}?access_token={key}", attribution: "&copy; Mapbox &copy; OpenStreetMap contributors", maxZoom: 22, available: Boolean(process.env.MAPBOX_SECRET_TOKEN), notice: "A server-side Mapbox token is required; no token is sent to browser code." },

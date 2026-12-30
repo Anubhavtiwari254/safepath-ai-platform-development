@@ -47,6 +47,7 @@ export default function HomeExperience() {
   const [reportOpen, setReportOpen] = useState(false);
   const [sosOpen, setSosOpen] = useState(false);
   const [newHazards, setNewHazards] = useState<Hazard[]>([]);
+  const [corridorHazards, setCorridorHazards] = useState<Hazard[]>([]);
   const [toast, setToast] = useState("");
   const [restored, setRestored] = useState(false);
   const heroRef = useRef<HTMLElement>(null);
@@ -64,21 +65,24 @@ export default function HomeExperience() {
   const selected = routes.find((route) => route.id === selectedId) || null;
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("safepath-workspace-v1");
-      if (saved) {
-        const data = JSON.parse(saved);
-        setOrigin(data.origin || null); setDestination(data.destination || null); setMode(data.mode || "walking"); setPreference(data.preference || "safety"); setRoutes(data.routes || []); setSelectedId(data.selectedId || data.routes?.[0]?.id || null);
-        if (data.routes?.length) setNotice("Restored your last route comparison. Reports and travel times may have changed; plan again to refresh.");
-      }
-    } catch { /* invalid local state is ignored */ }
-    setRestored(true);
+    const timer = setTimeout(() => {
+      try {
+        const saved = localStorage.getItem("safepath-workspace-v1");
+        if (saved) {
+          const data = JSON.parse(saved);
+          setOrigin(data.origin || null); setDestination(data.destination || null); setMode(data.mode || "walking"); setPreference(data.preference || "safety"); setRoutes(data.routes || []); setCorridorHazards(data.corridorHazards || []); setSelectedId(data.selectedId || data.routes?.[0]?.id || null);
+          if (data.routes?.length) setNotice("Restored your last route comparison. Reports and travel times may have changed; plan again to refresh.");
+        }
+      } catch { /* invalid local state is ignored */ }
+      setRestored(true);
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
     if (!restored) return;
-    try { localStorage.setItem("safepath-workspace-v1", JSON.stringify({ origin, destination, mode, preference, routes, selectedId })); } catch { /* storage may be full or disabled */ }
-  }, [origin, destination, mode, preference, routes, selectedId, restored]);
+    try { localStorage.setItem("safepath-workspace-v1", JSON.stringify({ origin, destination, mode, preference, routes, corridorHazards, selectedId })); } catch { /* storage may be full or disabled */ }
+  }, [origin, destination, mode, preference, routes, corridorHazards, selectedId, restored]);
 
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(""), 5000); return () => clearTimeout(timer); }, [toast]);
 
@@ -90,10 +94,10 @@ export default function HomeExperience() {
       const response = await fetch("/api/routes/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ origin, destination, mode, preference }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Route planning failed");
-      setRoutes(data.routes || []); setSelectedId(data.recommendedRouteId || data.routes[0]?.id); setNotice(data.dataNotice || data.methodology); setWarning(data.warning || ""); setProviderErrors(data.providerErrors || []);
+      setRoutes(data.routes || []); setCorridorHazards(data.corridorHazards || []); setSelectedId(data.recommendedRouteId || data.routes[0]?.id); setNotice(data.dataNotice || data.methodology); setWarning(data.warning || ""); setProviderErrors(data.providerErrors || []);
       setStatus(`${data.routes.length} real alternative${data.routes.length === 1 ? "" : "s"} returned by ${data.provider}. Scores use stored reports and explicit confidence rules.`);
     } catch (error) {
-      setRoutes([]); setSelectedId(null); setStatus(error instanceof Error ? error.message : "Routing unavailable");
+      setRoutes([]); setCorridorHazards([]); setSelectedId(null); setStatus(error instanceof Error ? error.message : "Routing unavailable");
     } finally { setLoading(false); }
   }
 
@@ -139,7 +143,7 @@ export default function HomeExperience() {
         </motion.div>
 
         <motion.div className="hero-map-wrap" style={{ scale: mapScale, borderRadius: mapRadius, opacity: mapOpacity }} initial={{ clipPath: "inset(0 0 100% 0)" }} animate={{ clipPath: "inset(0 0 0% 0)" }} transition={{ duration: 1, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}>
-          <SafetyMap worldView routes={routes} selectedRouteId={selectedId} onSelectRoute={setSelectedId} origin={origin} destination={destination} hazards={newHazards} onHazardSelect={(hazard) => setToast(`${hazard.description} · ${hazard.verification}, severity ${hazard.severity}/5`)} />
+          <SafetyMap worldView routes={routes} selectedRouteId={selectedId} onSelectRoute={setSelectedId} origin={origin} destination={destination} hazards={[...newHazards, ...corridorHazards.filter((h) => !newHazards.some((n) => n.id === h.id))]} onHazardSelect={(hazard) => setToast(`${hazard.description} · ${hazard.verification}, severity ${hazard.severity}/5`)} />
           <div className="map-legend-compact"><span><i className="solid" />Selected</span><span><i className="dashed" />Alternative</span><span><b>SL</b>Report code + severity</span></div>
           {routes.length > 0 && <div className="route-map-caption"><Route size={17} /><div><b>{selected?.label} selected</b><span>{selected?.provider} · {selected?.mode} · solid line</span></div></div>}
         </motion.div>

@@ -1,0 +1,9 @@
+python_engine
+docker-compose.yml
+Dockerfile
+.dockerignore
+data/uploads
+.env
+.env.local
+.env.*.local
+REPOSITORY_AUDIT.md

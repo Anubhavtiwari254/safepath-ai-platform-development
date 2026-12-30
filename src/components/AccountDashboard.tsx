@@ -10,7 +10,7 @@ import type { EmergencyContact, Hazard, RouteResult } from "@/lib/types";
 interface User { id: string; name: string; email: string; role: string; countryCode: string }
 interface Saved { id: string; name: string; originLabel: string; destinationLabel: string; mode: string; selectedRouteId: string; route: RouteResult; createdAt: string }
 interface Share { id: string; createdAt: string; updatedAt: string; expiresAt: string; revokedAt: string | null; countryCode: string }
-interface AccountData { user: User | null; contacts?: EmergencyContact[]; routes?: Saved[]; reports?: Hazard[]; shares?: Share[] }
+interface AccountData { user: User | null; databaseConfigured?: boolean; contacts?: EmergencyContact[]; routes?: Saved[]; reports?: Hazard[]; shares?: Share[] }
 interface ModerationItem { event: { id: string; message: string; createdAt: string }; report: Hazard }
 const emptyContact = { id: "", name: "", phone: "", email: "", methods: ["share"] };
 
@@ -27,18 +27,34 @@ export default function AccountDashboard() {
   const [queue, setQueue] = useState<ModerationItem[]>([]);
 
   const load = useCallback(async () => {
-    const response = await fetch("/api/account", { cache: "no-store" });
-    const account = await response.json();
-    setData(account);
-    if (account.user) {
-      setAuth((current) => ({ ...current, name: account.user.name, countryCode: account.user.countryCode }));
-      if (account.user.role === "admin") {
-        const queueResponse = await fetch("/api/admin/queue", { cache: "no-store" });
-        if (queueResponse.ok) setQueue((await queueResponse.json()).queue || []);
+    try {
+      const response = await fetch("/api/account", { cache: "no-store" });
+      const account = await response.json();
+      if (!response.ok) {
+        setStatus(account.error || "Could not load account details.");
+        setData({ user: null });
+        return;
       }
-    } else setQueue([]);
+      setData(account);
+      if (account.databaseConfigured === false) {
+        setStatus("DATABASE_URL is not configured yet. Add a PostgreSQL database (such as Neon) in Vercel Environment Variables to enable accounts, trusted contacts, saved journeys, and SOS links.");
+      }
+      if (account.user) {
+        setAuth((current) => ({ ...current, name: account.user.name, countryCode: account.user.countryCode }));
+        if (account.user.role === "admin") {
+          const queueResponse = await fetch("/api/admin/queue", { cache: "no-store" });
+          if (queueResponse.ok) setQueue((await queueResponse.json()).queue || []);
+        }
+      } else setQueue([]);
+    } catch {
+      setStatus("Could not reach the server. Please retry.");
+      setData({ user: null });
+    }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const timer = setTimeout(() => { void load(); }, 0);
+    return () => clearTimeout(timer);
+  }, [load]);
 
   async function authenticate(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setStatus("");

@@ -15,30 +15,35 @@ interface Props {
 
 export default function LocationInput({ label, value, onChange, placeholder = "City, address, landmark or place", allowCurrentLocation = true, compact = false }: Props) {
   const [query, setQuery] = useState(value?.shortLabel || "");
+  const [prevValue, setPrevValue] = useState(value);
   const [results, setResults] = useState<Place[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
-  const skipSearch = useRef(false);
   const requestNumber = useRef(0);
 
-  useEffect(() => {
+  if (value !== prevValue) {
+    setPrevValue(value);
     if (value) {
-      skipSearch.current = true;
       setQuery(value.shortLabel || value.label);
+      setResults([]);
+      setOpen(false);
     }
-  }, [value]);
+  }
 
   useEffect(() => {
-    if (skipSearch.current) { skipSearch.current = false; return; }
-    if (query.trim().length < 3) { setResults([]); setOpen(false); return; }
+    const trimmed = query.trim();
+    if (trimmed.length < 3 || (value && trimmed === (value.shortLabel || value.label))) {
+      return;
+    }
     const current = ++requestNumber.current;
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true);
       setStatus("Searching worldwide places…");
       try {
-        const response = await fetch(`/api/geocode/search?q=${encodeURIComponent(query.trim())}&limit=6`);
+        const response = await fetch(`/api/geocode/search?q=${encodeURIComponent(trimmed)}&limit=6`, { signal: controller.signal });
         const data = await response.json();
         if (current !== requestNumber.current) return;
         if (!response.ok) throw new Error(data.error || "Search failed");
@@ -47,14 +52,14 @@ export default function LocationInput({ label, value, onChange, placeholder = "C
         setActive(-1);
         setStatus(data.results?.length ? `${data.results.length} suggestions · ${data.provider}` : "No matching places found. Try a region or country name.");
       } catch (error) {
+        if ((error as Error)?.name === "AbortError") return;
         if (current === requestNumber.current) setStatus(error instanceof Error ? error.message : "Search unavailable");
       } finally { if (current === requestNumber.current) setLoading(false); }
     }, 380);
-    return () => clearTimeout(timer);
-  }, [query]);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [query, value]);
 
   function select(place: Place) {
-    skipSearch.current = true;
     setQuery(place.shortLabel || place.label);
     setOpen(false);
     setResults([]);
@@ -93,7 +98,12 @@ export default function LocationInput({ label, value, onChange, placeholder = "C
         <input
           id={`place-${label.replace(/\W/g, "")}`}
           value={query}
-          onChange={(event) => { setQuery(event.target.value); onChange(null); }}
+          onChange={(event) => {
+            const nextQuery = event.target.value;
+            setQuery(nextQuery);
+            if (nextQuery.trim().length < 3) { setResults([]); setOpen(false); }
+            onChange(null);
+          }}
           onFocus={() => results.length && setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 160)}
           onKeyDown={keyDown}
