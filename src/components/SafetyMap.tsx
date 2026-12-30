@@ -38,7 +38,7 @@ export default function SafetyMap(props: Props) {
   useEffect(() => { latest.current = props; });
   const [ready, setReady] = useState(false);
   const [providers, setProviders] = useState<Provider[]>([]);
-  const [provider, setProvider] = useState("carto");
+  const [provider, setProvider] = useState("osm");
   const [useDirectTiles, setUseDirectTiles] = useState(false);
   const [mapNotice, setMapNotice] = useState("Loading worldwide map…");
 
@@ -48,7 +48,7 @@ export default function SafetyMap(props: Props) {
       setProviders(available);
       const preferred = available.find((item) => item.id === data.defaultProvider) || available[0];
       if (preferred) setProvider(preferred.id);
-    }).catch(() => setMapNotice("Provider details unavailable; CARTO Voyager tiles remain selected."));
+    }).catch(() => setMapNotice("Provider details unavailable; OpenStreetMap tiles remain selected."));
   }, []);
 
   useEffect(() => {
@@ -105,32 +105,35 @@ export default function SafetyMap(props: Props) {
       if (cancelled || !mapRef.current) return;
       tileRef.current?.remove();
       const config = providers.find((item) => item.id === provider) || {
-        id: "carto",
-        label: "CARTO Voyager",
-        attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
-        maxZoom: 20,
-        notice: "Worldwide basemap",
+        id: "osm",
+        label: "OpenStreetMap",
+        attribution: "&copy; OpenStreetMap contributors",
+        maxZoom: 19,
+        notice: "OpenStreetMap tiles",
       };
+      const directUrl = config.id === "opentopo"
+        ? "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png"
+        : "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
       const tileUrl = useDirectTiles
-        ? "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+        ? directUrl
         : `/api/tiles/${config.id}/{z}/{x}/{y}`;
       const tileAttribution = useDirectTiles
-        ? "&copy; OpenStreetMap contributors &copy; CARTO"
+        ? (config.id === "opentopo" ? "Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; OpenTopoMap" : "&copy; OpenStreetMap contributors")
         : config.attribution;
       let proxyErrors = 0;
       const tile = L.tileLayer(tileUrl, {
-        maxZoom: useDirectTiles ? 20 : config.maxZoom,
+        maxZoom: config.maxZoom,
         attribution: tileAttribution,
         crossOrigin: true,
       });
       tile.on("tileerror", () => {
         proxyErrors += 1;
         if (!useDirectTiles && proxyErrors >= 2) {
-          if (config.id !== "carto") {
-            setMapNotice(`${config.id} tiles unavailable; switching to CARTO Voyager.`);
-            setProvider("carto");
+          if (config.id !== "osm") {
+            setMapNotice(`${config.label} tiles unavailable; switching to OpenStreetMap.`);
+            setProvider("osm");
           } else {
-            setMapNotice("Using direct CARTO Voyager tiles for faster rendering.");
+            setMapNotice("Loading OpenStreetMap tiles directly.");
             setUseDirectTiles(true);
           }
         } else if (useDirectTiles) {
@@ -262,7 +265,7 @@ export default function SafetyMap(props: Props) {
       <div className="map-toolbar">
         <label className="map-provider"><Layers3 size={15} aria-hidden="true" /><span className="sr-only">Tile provider</span>
           <select value={provider} onChange={(event) => { setUseDirectTiles(false); setProvider(event.target.value); }} aria-label="Map tile provider">
-            {!providers.length && <option value="carto">CARTO Voyager</option>}
+            {!providers.length && <option value="osm">OpenStreetMap</option>}
             {providers.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select>
         </label>

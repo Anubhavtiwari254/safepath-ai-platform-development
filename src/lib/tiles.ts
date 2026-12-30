@@ -12,16 +12,6 @@ export interface TileProvider {
 export function tileProviders(): TileProvider[] {
   return [
     {
-      id: "carto",
-      label: "CARTO Voyager",
-      url: "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
-      clientFallbackUrl: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-      attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
-      maxZoom: 20,
-      available: true,
-      notice: "Clean worldwide basemap suitable for serverless hosting.",
-    },
-    {
       id: "osm",
       label: "OpenStreetMap",
       url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -29,7 +19,26 @@ export function tileProviders(): TileProvider[] {
       attribution: "&copy; OpenStreetMap contributors",
       maxZoom: 19,
       available: true,
-      notice: "Public OSM standard tiles are for compliant development and low-volume use only.",
+      notice: "Free OpenStreetMap raster tiles (no API key required). Review OSM usage policy for heavy traffic.",
+    },
+    {
+      id: "opentopo",
+      label: "OpenTopoMap",
+      url: "https://a.tile.opentopomap.org/{z}/{x}/{y}.png",
+      clientFallbackUrl: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
+      attribution: "Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; OpenTopoMap",
+      maxZoom: 17,
+      available: true,
+      notice: "Free topographic raster tiles (no API key required).",
+    },
+    {
+      id: "carto",
+      label: "CARTO Voyager",
+      url: "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key={key}",
+      attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
+      maxZoom: 20,
+      available: Boolean(process.env.CARTO_API_KEY),
+      notice: "CARTO requires a free API key from carto.com/basemaps/apikey.",
     },
     { id: "maptiler", label: "MapTiler", url: "https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key={key}", attribution: "&copy; MapTiler &copy; OpenStreetMap contributors", maxZoom: 22, available: Boolean(process.env.MAPTILER_API_KEY), notice: "Credentials are injected by the server-side tile proxy." },
     { id: "stadia", label: "Stadia Maps", url: "https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}.png?api_key={key}", attribution: "&copy; Stadia Maps &copy; OpenMapTiles &copy; OpenStreetMap contributors", maxZoom: 20, available: Boolean(process.env.STADIA_API_KEY), notice: "Requires a configured Stadia account and applicable usage plan." },
@@ -41,6 +50,7 @@ export function tileProviders(): TileProvider[] {
 
 export function resolveTileUrl(provider: TileProvider, z: number, x: number, y: number) {
   const keys: Record<string, string | undefined> = {
+    carto: process.env.CARTO_API_KEY,
     maptiler: process.env.MAPTILER_API_KEY,
     stadia: process.env.STADIA_API_KEY,
     mapbox: process.env.MAPBOX_SECRET_TOKEN,

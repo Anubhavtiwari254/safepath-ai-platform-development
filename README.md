@@ -17,7 +17,7 @@ A production-oriented worldwide personal-safety and intelligent-routing applicat
    - Tables (`users`, `sessions`, `hazards`, `hazard_photos`, `hazard_confirmations`, `trusted_contacts`, `emergency_shares`, `saved_routes`, `moderation_events`) and authored demonstration hazard records are **automatically created** on the first request.
    - Uploaded report photos are EXIF-stripped and stored as compressed WebP in PostgreSQL (`hazard_photos`), so photo uploads work on Vercel's read-only serverless filesystem with no extra blob storage setup.
    - If `DATABASE_URL` is not configured yet, route planning, geocoding, maps, emergency numbers, and demo hazard exploration still run in read-only demo mode with clear status notices.
-3. Optional environment variables: `REDIS_URL`, `SAFETY_ENGINE_URL`, `OPENROUTE_SERVICE_API_KEY`, `TILE_PROVIDER` (`carto` default, or `osm`, `maptiler`, `stadia`, `mapbox`, `thunderforest`, `selfhost`).
+3. Optional environment variables: `REDIS_URL`, `SAFETY_ENGINE_URL`, `OPENROUTE_SERVICE_API_KEY`, `TILE_PROVIDER` (`osm` default or `opentopo` with no API key; optional keyed `carto` via `CARTO_API_KEY`, `maptiler`, `stadia`, `mapbox`, `thunderforest`, `selfhost`).
 4. Check `/api/health` after deploy to verify database, schema, tile provider, and routing status.
 
 ## Architecture

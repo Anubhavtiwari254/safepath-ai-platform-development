@@ -12,7 +12,7 @@ export async function GET() {
     schemaReady: false,
     redisConfigured: Boolean(process.env.REDIS_URL),
     pythonEngineConfigured: Boolean(process.env.SAFETY_ENGINE_URL),
-    tileProvider: process.env.TILE_PROVIDER || "carto",
+    tileProvider: process.env.TILE_PROVIDER || "osm",
     routing: {
       primary: process.env.ROUTING_PRIMARY || "automatic",
       openRouteServiceConfigured: Boolean(process.env.OPENROUTE_SERVICE_API_KEY),

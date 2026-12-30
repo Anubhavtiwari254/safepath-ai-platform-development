@@ -40,7 +40,7 @@ a { color: inherit; text-decoration: none; }
 .button.revoke { color: var(--red); border-color: rgba(237,92,75,.4); background: rgba(237,92,75,.06); }
 .icon-button { width: 38px; height: 38px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: transparent; display: inline-grid; place-items: center; color: inherit; transition: background .2s, transform .2s; flex: 0 0 auto; }
 .icon-button:hover { background: rgba(127,127,127,.12); transform: rotate(4deg); }
-.icon-button.light { background: var(--white); }
+.icon-button.light { background: var(--white); color: var(--ink); }
 .text-link { display: inline-flex; align-items: center; gap: 8px; font-size: .8rem; font-weight: 700; border-bottom: 1px solid; padding-bottom: 5px; }
 .loader { display: inline-block; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
 .loader.dark { color: var(--ink); }
@@ -49,7 +49,7 @@ a { color: inherit; text-decoration: none; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 9px rgba(214,255,88,0); } }
 
 /* Global navigation */
-.site-header { position: absolute; z-index: 1000; top: 0; left: 0; width: 100%; height: 82px; display: flex; align-items: center; justify-content: space-between; padding: 0 clamp(20px,3.4vw,58px); color: var(--white); border-bottom: 1px solid rgba(255,255,255,.12); }
+.site-header { position: absolute; z-index: 1000; top: 0; left: 0; width: 100%; height: 82px; display: flex; align-items: center; justify-content: space-between; padding: 0 clamp(20px,3.4vw,58px); color: var(--white); background: linear-gradient(180deg, rgba(11,28,25,.92) 0%, rgba(11,28,25,.78) 100%); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255,255,255,.14); }
 .brand { display: inline-flex; align-items: center; gap: 11px; font-size: 1.05rem; font-weight: 720; letter-spacing: -.04em; }
 .brand b { color: var(--lime); font-weight: 750; }
 .brand-mark { width: 30px; height: 34px; border: 1.5px solid currentColor; border-radius: 16px 16px 19px 19px; display: block; position: relative; transform: rotate(-8deg); }
@@ -88,6 +88,7 @@ a { color: inherit; text-decoration: none; }
 .map-provider { height: 38px; border: 1px solid var(--line); background: var(--white); border-radius: 999px; display: flex; align-items: center; gap: 6px; padding: 0 7px 0 12px; box-shadow: 0 6px 20px rgba(0,0,0,.08); color: var(--ink); }
 .map-provider select { max-width: 125px; border: 0; background: transparent; color: inherit; font-size: .69rem; font-weight: 650; outline: 0; }
 .map-status { position: absolute; z-index: 450; left: 15px; top: 15px; border-radius: 6px; padding: 7px 10px; background: rgba(255,254,248,.87); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: var(--ink); font-size: .61rem; box-shadow: 0 4px 15px rgba(0,0,0,.06); }
+.hero-map-wrap .map-status { top: 100px; }
 .map-loading { position: absolute; inset: 0; z-index: 400; display: flex; gap: 10px; align-items: center; justify-content: center; background: var(--paper); font-size: .8rem; }
 .map-legend-compact { position: absolute; z-index: 400; bottom: 24px; left: 22px; display: flex; gap: 17px; background: rgba(11,28,25,.9); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.15); border-radius: 10px; padding: 11px 14px; font-size: .6rem; color: rgba(255,255,255,.8); }
 .map-legend-compact span { display: flex; align-items: center; gap: 6px; }
@@ -514,6 +515,7 @@ a { color: inherit; text-decoration: none; }
   .route-endpoints { grid-template-columns: 1fr 1fr; }
   .route-options { flex-direction: row; }
   .hero-map-wrap { min-height: 75svh; }
+  .hero-map-wrap .map-status { top: 15px; }
   .hero-grid-overlay { inset: 0; }
   .scroll-cue { display: none; }
   .route-results { padding-top: 45px; }
@@ -565,7 +567,7 @@ a { color: inherit; text-decoration: none; }
   .hero-map-wrap { min-height: 62svh; }
   .map-toolbar { top: 52px; right: 10px; }
   .map-provider select { max-width: 95px; }
-  .map-status { top: 9px; left: 9px; max-width: calc(100% - 18px); }
+  .map-status, .hero-map-wrap .map-status { top: 9px; left: 9px; max-width: calc(100% - 18px); }
   .map-legend-compact { left: 10px; bottom: 12px; gap: 9px; }
   .route-map-caption { display: none; }
   .route-results { padding: 35px 15px 50px; }

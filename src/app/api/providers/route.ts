@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   return NextResponse.json({
-    defaultProvider: process.env.TILE_PROVIDER || "carto",
+    defaultProvider: process.env.TILE_PROVIDER || "osm",
     providers: tileProviders().map(({ url: _url, ...provider }) => provider),
     routing: {
       primary: process.env.ROUTING_PRIMARY || "automatic by travel mode",
