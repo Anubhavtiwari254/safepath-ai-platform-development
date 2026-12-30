@@ -70,7 +70,7 @@ Public OpenStreetMap and Nominatim services have usage restrictions. Configure s
 ## Trust and privacy behavior
 
 - Reports start pending, are duplicate/rate checked, and create a durable moderation event. Public responses contain no reporter identity or private contact data. Coordinates are rounded to roughly 100 metres.
-- JPEG/PNG/WebP uploads are limited to 5 MB, decoded and re-encoded with Sharp to strip EXIF/GPS metadata, stored as compressed WebP in PostgreSQL (`hazard_photos`) for serverless persistence, and served with `nosniff`.
+- JPEG/PNG/WebP uploads are limited to 4 MB (within Vercel's 4.5 MB serverless request limit), decoded and re-encoded with Sharp to strip EXIF/GPS metadata, stored as compressed WebP in PostgreSQL (`hazard_photos`) for serverless persistence, and served with `nosniff`.
 - Passwords use salted scrypt. Session and SOS tokens are cryptographically random; only SHA-256 token hashes are stored.
 - SOS links expire after 15–60 minutes and support revocation and optional live updates. Only the latest consented location is returned; no permanent public location page is provided.
 - Native sharing, SMS drafts, and email drafts require user action. The UI never claims automatic notification delivery.

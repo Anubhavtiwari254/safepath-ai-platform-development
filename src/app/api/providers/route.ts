@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { tileProviders } from "@/lib/tiles";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   return NextResponse.json({
     defaultProvider: process.env.TILE_PROVIDER || "carto",

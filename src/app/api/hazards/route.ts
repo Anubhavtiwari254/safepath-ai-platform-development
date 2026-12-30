@@ -144,7 +144,7 @@ export async function POST(request: NextRequest) {
   let photoBase64: string | null = null;
   const photo = form.get("photo");
   if (photo instanceof File && photo.size > 0) {
-    if (photo.size > 5 * 1024 * 1024) return errorResponse("Photographs must be 5 MB or smaller.");
+    if (photo.size > 4 * 1024 * 1024) return errorResponse("Photographs must be 4 MB or smaller.");
     if (!["image/jpeg", "image/png", "image/webp"].includes(photo.type)) return errorResponse("Only JPEG, PNG, or WebP photographs are accepted.");
     try {
       const input = Buffer.from(await photo.arrayBuffer());
